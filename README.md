@@ -1,228 +1,31 @@
-# 信息公告栏爬虫
+# 南信大公告助手
 
-## 项目概述
+用自然语言筛选南京信息工程大学公告。例如：
 
-信息公告栏爬虫是一个用于自动化爬取和整官方信息公告的Python工具。该爬虫能够自动抓取公告列表、提取公告详情、分类标识，并将内容以清晰的Markdown格式保存到本地，方便用户进行查阅、搜索和归档。
+> 用 $nuist-bulletin 找适合计算机专业大二学生、还没截止的比赛，排除讲座，按报名截止时间排序，附上原文。
 
-### 主要功能特性
+AI 理解需求、核对资格与期限。Python 读取公开公告、普通正文和内嵌文字型 PDF，返回 JSON。无需另配模型密钥。动态页、扫描件和未读附件需人工核实。
 
-- 📋 **自动爬取公告列表**：从首页获取最新公告链接
-- 📝 **完整内容提取**：获取公告标题、发布时间、正文内容、附件信息
-- 🏷️ **智能分类识别**：自动提取公告分类词并添加到文件名前缀
-- 📁 **Markdown格式保存**：清晰的文件结构，便于阅读和编辑
-- ⏰ **时间筛选**：可配置只爬取最近N天的公告
-- 🔄 **进度显示**：实时进度条，直观了解爬取状态
-- 🎮 **交互式菜单**：提供友好的终端交互界面
-- 🧹 **数据清理工具**：一键清理已爬取的数据
+## 安装
 
-## 项目结构
+在仓库根目录运行（PowerShell，Python 3.10+）：
 
-```
-nuist_bulletin_crawler/
-├── main.py              # 主程序入口，执行爬取任务
-├── menu.py             # 交互式菜单系统
-├── clean_data.py         # 数据清理工具
-├── config.py            # 配置文件
-├── requester.py         # 网页请求模块
-├── parser.py            # 数据解析模块
-├── storage.py           # 结果存储模块
-├── utils.py             # 工具函数模块
-├── requirements.txt     # 依赖列表
-├── README.md           # 项目说明文档
-└── data/                # 数据存储目录
-    ├── announcements/   # 公告文件（Markdown格式）
-    └── summary.md       # 公告内容摘要
-```
+~~~powershell
+python -m pip install -r requirements.txt
+Copy-Item -Recurse -Force skills/nuist-bulletin "$HOME/.codex/skills/"
+~~~
 
-## 安装指南
+新会话中使用上面的提问。其他可执行脚本的 AI 可读取 [技能说明](skills/nuist-bulletin/SKILL.md)。
 
-### 环境要求
+## 命令行
 
-- Python 3.7 或更高版本
-- 网络连接（用于访问NJ信息工程大学官网）
+~~~powershell
+python main.py search
+python main.py search --pages 3 --any 竞赛 --any 比赛 --exclude 讲座
+python main.py search --org 财务处 --start 2026-12-01
+python main.py detail "https://bulletin.nuist.edu.cn/content.jsp?urltype=news.NewsContentUrl&wbtreeid=1015&wbnewsid=58571"
+~~~
 
-### 安装步骤
+默认读取首页，无日期限制。用 --page 加 next_page 继续查历史，每批最多 20 页。列表筛选只查标题、分类、发布单位，正文条件交给 AI 读详情判断。详情 status 为 read、partial 或 unread。搜索范围以实际页数为准。
 
-1. **克隆或下载项目**
-   ```bash
-   cd nuist_bulletin_crawler
-   ```
-
-2. **创建虚拟环境（推荐）**
-   ```bash
-   python -m venv venv
-   
-   # Windows
-   venv\Scripts\activate
-   
-   # Linux/Mac
-   source venv/bin/activate
-   ```
-
-3. **安装依赖**
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-## 使用说明
-
-### 方式一：交互式菜单（推荐）
-
-提供友好的终端交互界面，通过数字选择功能：
-
-```bash
-python menu.py
-```
-
-菜单选项：
-- `0` - 退出系统
-- `1` - 配置设置：查看和修改配置参数
-- `2` - 启动数据爬取：执行网络数据采集任务
-- `3` - 执行文件删除：安全删除data目录中的文件
-
-### 方式二：直接运行主程序
-
-```bash
-python main.py
-```
-
-### 方式三：使用数据清理工具
-
-如需清除data目录中的所有文件（保留目录结构），运行：
-
-```bash
-python clean_data.py
-```
-
-数据清理工具功能：
-1. 扫描data目录及其所有子目录
-2. 显示即将删除的文件数量及路径
-3. 要求用户确认后再执行删除
-4. 删除所有文件但保留目录结构
-5. 处理删除错误并继续执行后续操作
-6. 生成详细的操作报告
-
-## 功能特性详解
-
-### 1. 配置设置
-
-通过 `config.py` 可以自定义以下参数：
-
-| 参数 | 说明 | 默认值 |
-|------|------|--------|
-| `BASE_URL` | 网站基础URL | `https://bulletin.nuist.edu.cn` |
-| `LIST_URL` | 公告列表URL | `https://bulletin.nuist.edu.cn` |
-| `DAYS_TO_KEEP` | 保留最近N天的公告 | `7` |
-| `REQUEST_TIMEOUT` | 请求超时时间（秒） | `30` |
-| `REQUEST_RETRIES` | 请求重试次数 | `3` |
-| `REQUEST_DELAY` | 请求延迟范围（秒） | `(2, 4)` |
-
-### 2. 分类词提取
-
-爬虫能够智能识别公告的分类信息，包括：
-- 教学考试
-- 科研信息
-- 党政事务
-- 招标信息
-- 会议通知
-- 招生就业
-- 创新创业
-- 学术研讨
-- 专题讲座
-- 校园活动
-- 学院动态
-- 文件公告
-- 学术报告
-- 其他
-
-**文件命名格式**：`YYYY-MM-DD_【分类词】公告标题.md`
-
-### 3. 数据存储
-
-爬取的公告数据以 Markdown 格式保存，包含：
-- 公告标题
-- 发布时间
-- 原始链接
-- 正文内容
-- 附件列表
-
-### 4. 进度显示
-
-使用 `tqdm` 库提供实时进度条，显示：
-- 爬取进度百分比
-- 已处理/总数量
-- 已用时间/预估剩余时间
-- 处理速度
-- 当前处理的公告标题
-
-## 常见问题
-
-### Q: 如何修改要爬取的天数？
-
-A: 编辑 `config.py` 文件，修改 `DAYS_TO_KEEP` 参数的值。
-
-### Q: 爬取速度太慢怎么办？
-
-A: 可以调整 `config.py` 中的 `REQUEST_DELAY` 参数，减小延迟范围。但请注意，过短的延迟可能会触发反爬机制。
-
-### Q: 如何只爬取特定分类的公告？
-
-A: 当前版本不支持分类筛选，会爬取所有分类的公告。可以在保存后通过文件名中的分类词进行筛选。
-
-### Q: 遇到网络错误怎么办？
-
-A: 程序内置了重试机制，会自动重试 `REQUEST_RETRIES` 次。如果仍然失败，请检查网络连接。
-
-### Q: 如何重新开始爬取？
-
-A: 运行 `python clean_data.py` 清理已有的数据，然后重新运行爬虫即可。
-
-## 贡献指南
-
-欢迎贡献代码、报告问题或提出改进建议！
-
-### 开发环境设置
-
-1. Fork 本仓库
-2. 创建您的特性分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交您的更改 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 开启一个 Pull Request
-
-### 代码规范
-
-- 遵循 PEP 8 代码风格
-- 添加必要的注释
-- 保持代码简洁和可读性
-- 更新相关文档
-
-## 技术栈
-
-- **Python 3.x** - 主要编程语言
-- **requests** - HTTP 请求库
-- **BeautifulSoup4** - HTML 解析库
-- **tqdm** - 进度条显示
-
-## 许可证
-
-本项目采用 MIT 许可证。详见 `LICENSE` 文件。
-
-## 免责声明
-
-- 本工具仅供学习和研究使用
-- 请合理使用，避免对目标网站造成过大压力
-- 遵守目标网站的 robots.txt 规定和相关法律法规
-- 使用本工具产生的任何后果由使用者自行承担
-
-## 更新日志
-
-### v1.0.0 (2026-04-18)
-- ✨ 初始版本发布
-- 📋 实现公告列表爬取功能
-- 📝 实现公告详情提取功能
-- 🏷️ 实现智能分类识别功能
-- 🎮 实现交互式菜单系统
-- 🧹 实现数据清理工具
-- 📖 完善项目文档
-
----
+旧版菜单与自动写入 Markdown 已改为 JSON 命令行，已有 data 文件保留。
